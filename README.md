@@ -3,10 +3,33 @@
 Simulate a water droplet levitated by ultrasonic standing waves.
 
 ## Requirements
+Step 1: Install the required software
+```# ========================================
+# INSTALL OPENFOAM (Ubuntu/Debian)
+# ========================================
+curl -s https://dl.openfoam.com/add-debian-repo.sh | sudo bash
+sudo apt-get update
+sudo apt-get install -y openfoam2312
 
+# ========================================
+# INSTALL OCTAVE (free MATLAB alternative)
+# ========================================
+sudo apt-get install -y octave
+
+# ========================================
+# INSTALL PARAVIEW (3D visualization)
+# ========================================
+sudo apt-get install -y paraview
+
+# ========================================
+# INSTALL ZIP (if you don't have it)
+# ========================================
+sudo apt-get install -y zip
+```
 - MATLAB R2020a+ (or GNU Octave)
 - OpenFOAM v2012+ (ESI) or OpenFOAM 9+ (Foundation)
 - ParaView 5.x (visualization)
+  
 
 ## Quick Start
 
