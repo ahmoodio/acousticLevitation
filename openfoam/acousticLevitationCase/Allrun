@@ -1,0 +1,52 @@
+#!/bin/bash
+cd "${0%/*}" || exit
+
+if [ -z "$WM_PROJECT_DIR" ]; then
+    for f in \
+        /opt/openfoam*/etc/bashrc \
+        /usr/lib/openfoam/openfoam*/etc/bashrc \
+        "$HOME/OpenFOAM/OpenFOAM-*/etc/bashrc"
+    do
+        if [ -f "$f" ]; then
+            echo "Sourcing $f"
+            source "$f"
+            break
+        fi
+    done
+fi
+
+if [ -z "$WM_PROJECT_DIR" ]; then
+    echo "ERROR: OpenFOAM not found."
+    echo "Source it first, e.g.:"
+    echo "  source /usr/lib/openfoam/openfoam2312/etc/bashrc"
+    exit 1
+fi
+
+source "$WM_PROJECT_DIR/bin/tools/RunFunctions"
+
+echo "=== blockMesh ==="
+runApplication blockMesh
+
+echo "=== setFields ==="
+runApplication setFields
+
+echo "=== checkMesh ==="
+runApplication checkMesh
+
+NPROCS=$(grep numberOfSubdomains system/decomposeParDict | grep -oE '[0-9]+')
+if [ "$NPROCS" -gt 1 ] 2>/dev/null; then
+    echo "=== decomposePar ==="
+    runApplication decomposePar
+    echo "=== interFoam ($NPROCS cores) ==="
+    runParallel interFoam "$NPROCS"
+    echo "=== reconstructPar ==="
+    runApplication reconstructPar
+else
+    echo "=== interFoam (serial) ==="
+    runApplication interFoam
+fi
+
+echo "=== foamToVTK ==="
+runApplication foamToVTK
+
+echo "=== Done ==="

@@ -1,0 +1,76 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+application     interFoam;
+
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         0.05;
+
+deltaT          1e-7;
+writeControl    adjustableRunTime;
+writeInterval   1e-4;
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  8;
+writeCompression off;
+timeFormat      general;
+timePrecision   8;
+runTimeModifiable yes;
+
+adjustTimeStep  yes;
+maxCo           0.5;
+maxAlphaCo      0.25;
+maxDeltaT       1e-5;
+
+functions
+{
+    dropletPosition
+    {
+        type            coded;
+        libs            (utilityFunctionObjects);
+        name            dropletTracker;
+        writeControl    timeStep;
+        writeInterval   10;
+
+        codeWrite
+        #{
+            const volScalarField& alpha =
+                mesh().lookupObject<volScalarField>("alpha.water");
+            const volVectorField& C = mesh().C();
+            const scalarField& V = mesh().V();
+
+            scalar totalVol = 0;
+            vector com(0, 0, 0);
+            forAll(alpha, i)
+            {
+                scalar aV = alpha[i] * V[i];
+                totalVol += aV;
+                com += aV * C[i];
+            }
+            reduce(totalVol, sumOp<scalar>());
+            reduce(com, sumOp<vector>());
+            if (totalVol > SMALL) com /= totalVol;
+
+            if (Pstream::master())
+            {
+                fileName dir = mesh().time().path()
+                    / "postProcessing" / "dropletPosition"
+                    / Foam::name(mesh().time().timeIndex());
+                mkDir(dir);
+                OFstream os(dir / "position.dat");
+                os  << mesh().time().value()
+                    << " " << com.x()
+                    << " " << com.y()
+                    << " " << com.z()
+                    << " " << totalVol << endl;
+            }
+        #};
+    }
+}

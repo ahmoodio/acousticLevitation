@@ -1,0 +1,70 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      fvOptions;
+}
+
+acousticRadiationForce
+{
+    type            coded;
+    name            acousticForce;
+
+    selectionMode   all;
+    fields          (U);
+
+    codeAddSup
+    #{
+        const volScalarField& alpha1 =
+            mesh().lookupObject<volScalarField>("alpha.water");
+        const volVectorField& C = mesh().C();
+        const scalarField& V    = mesh().V();
+
+        const scalar freq  = 40000.0;
+        const scalar c0    = 343.0;
+        const scalar rho0  = 1.225;
+        const scalar lam   = c0 / freq;
+        const scalar k     = 2.0 * M_PI / lam;
+        const scalar P0    = 3000.0;
+
+        const scalar rho_d = 998.0;
+        const scalar c_d   = 1481.0;
+        const scalar Rd    = 1.0e-3;
+        const scalar Vd    = (4.0/3.0) * M_PI * Foam::pow3(Rd);
+
+        const scalar kap0  = 1.0 / (rho0 * c0 * c0);
+        const scalar kapd  = 1.0 / (rho_d * c_d * c_d);
+        const scalar f1    = 1.0 - kapd / kap0;
+        const scalar f2    = 2.0 * (rho_d - rho0) / (2.0*rho_d + rho0);
+        const scalar w0    = 0.01;
+
+        vectorField& src = eqn.source();
+
+        forAll(C, ci)
+        {
+            if (alpha1[ci] < 0.01) continue;
+
+            const scalar x   = C[ci].x();
+            const scalar y   = C[ci].y();
+            const scalar z   = C[ci].z();
+            const scalar r2  = x*x + y*y;
+            const scalar lat = Foam::exp(-r2 / (w0*w0));
+
+            const scalar Fz = -Vd * (
+                f1 * P0*P0 * k * Foam::sin(2.0*k*z)
+                    / (4.0 * rho0 * c0 * c0)
+              + 3.0 * f2 * P0*P0 * k * Foam::sin(2.0*k*z)
+                    / (4.0 * rho0 * c0 * c0)
+            ) * lat;
+
+            const scalar ck2 = Foam::sqr(Foam::cos(k*z));
+            const scalar Fx  = -Vd * f1 * P0*P0 * ck2
+                * (-2.0*x/(w0*w0)) * lat / (2.0*rho0*c0*c0);
+            const scalar Fy  = -Vd * f1 * P0*P0 * ck2
+                * (-2.0*y/(w0*w0)) * lat / (2.0*rho0*c0*c0);
+
+            src[ci] -= vector(Fx, Fy, Fz) * V[ci] * alpha1[ci];
+        }
+    #};
+}
